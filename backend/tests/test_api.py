@@ -1,5 +1,6 @@
 import os
 from collections.abc import Generator
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -68,7 +69,24 @@ def test_persons_requires_auth(client: TestClient):
     assert response.status_code == 401
 
 
-def test_login_and_crud(client: TestClient):
+class _FrozenDate(date):
+    @classmethod
+    def today(cls) -> date:
+        return date(2026, 8, 7)
+
+
+@pytest.fixture()
+def frozen_today(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin "today" to 2026 so dashboards without ?year= do not change with the calendar."""
+    for module in (
+        "app.api.v1.cost_items",
+        "app.services.analytics",
+        "app.services.cost_history",
+    ):
+        monkeypatch.setattr(f"{module}.date", _FrozenDate)
+
+
+def test_login_and_crud(client: TestClient, frozen_today: None):
     login = client.post(
         "/api/v1/auth/login/json",
         json={"username": "admin", "password": "admin"},
